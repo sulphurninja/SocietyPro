@@ -1,110 +1,68 @@
-import mongoose from "mongoose";
-
-import { getSession } from "@/lib/auth";
 import { connectDB } from "@/lib/db";
 import { Society } from "@/lib/models/society";
-import { User } from "@/lib/models/user";
+import { getSession } from "@/lib/auth";
+import type { NextRequest } from "next/server";
 
-export async function PATCH(
-  request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function GET(_req: NextRequest, ctx: RouteContext<"/api/societies/[id]">) {
   const session = await getSession();
-  if (!session || session.role !== "super_admin") {
-    return Response.json({ error: "Unauthorized" }, { status: 403 });
-  }
-
-  const { id } = await context.params;
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    return Response.json({ error: "Invalid id" }, { status: 400 });
-  }
+  if (!session) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   await connectDB();
-  const society = await Society.findById(id);
-  if (!society) {
-    return Response.json({ error: "Society not found" }, { status: 404 });
+  const { id } = await ctx.params;
+
+  if (session.role === "society_admin" && String(session.societyId) !== id) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const data = (await request.json()) as {
-    name?: string;
-    address?: string;
-    city?: string;
-    state?: string;
-    pincode?: string;
-    totalFlats?: number;
-    adminEmail?: string;
-    isActive?: boolean;
-  };
-
-  if (data.name !== undefined) society.name = data.name.trim();
-  if (data.address !== undefined) society.address = data.address.trim();
-  if (data.city !== undefined) society.city = data.city.trim();
-  if (data.state !== undefined) society.state = data.state.trim();
-  if (data.pincode !== undefined) society.pincode = data.pincode.trim();
-  if (data.totalFlats !== undefined) society.totalFlats = data.totalFlats;
-  if (typeof data.isActive === "boolean") society.isActive = data.isActive;
-
-  await society.save();
-
-  if (data.adminEmail !== undefined) {
-    const email = data.adminEmail.trim().toLowerCase();
-    const prevAdminId = society.adminId;
-
-    if (!email) {
-      society.adminId = undefined;
-      await society.save();
-      if (prevAdminId) {
-        await User.findByIdAndUpdate(prevAdminId, {
-          $unset: { societyId: 1 },
-          $set: { role: "member" },
-        });
-      }
-    } else {
-      const admin = await User.findOne({ email });
-      if (admin) {
-        if (prevAdminId && prevAdminId.toString() !== admin._id.toString()) {
-          await User.findByIdAndUpdate(prevAdminId, {
-            $unset: { societyId: 1 },
-            $set: { role: "member" },
-          });
-        }
-        admin.role = "society_admin";
-        admin.societyId = society._id;
-        await admin.save();
-        society.adminId = admin._id;
-        await society.save();
-      }
-    }
-  }
-
-  const updated = await Society.findById(id).populate("adminId", "name email");
-  return Response.json({ society: updated });
+  const society = await Society.findById(id).populate("adminId", "name email");
+  if (!society) return Response.json({ error: "Not found" }, { status: 404 });
+  return Response.json({ society });
 }
 
-export async function DELETE(
-  _request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/societies/[id]">) {
   const session = await getSession();
-  if (!session || session.role !== "super_admin") {
-    return Response.json({ error: "Unauthorized" }, { status: 403 });
-  }
-
-  const { id } = await context.params;
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    return Response.json({ error: "Invalid id" }, { status: 400 });
+  if (!session || !["super_admin", "society_admin"].includes(session.role)) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
   await connectDB();
-  const society = await Society.findByIdAndDelete(id);
-  if (!society) {
-    return Response.json({ error: "Society not found" }, { status: 404 });
+  const { id } = await ctx.params;
+
+  if (session.role === "society_admin" && String(session.societyId) !== id) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  await User.updateMany(
-    { societyId: society._id },
-    { $unset: { societyId: 1 }, $set: { role: "member" } }
-  );
+  const data = await req.json();
+  // Whitelist of updatable fields
+  const allowed = [
+    "name",
+    "nameMarathi",
+    "address",
+    "city",
+    "state",
+    "pincode",
+    "totalFlats",
+    "registrationNumber",
+    "registrationDate",
+    "taluka",
+    "district",
+    "chairmanName",
+    "secretaryName",
+    "treasurerName",
+    "contactEmail",
+    "contactPhone",
+    "bankName",
+    "bankAccount",
+    "bankIfsc",
+    "bankBranch",
+    "shareFaceValue",
+  ];
+  const update: Record<string, unknown> = {};
+  for (const k of allowed) {
+    if (data[k] !== undefined) update[k] = data[k];
+  }
 
-  return new Response(null, { status: 204 });
+  const society = await Society.findByIdAndUpdate(id, update, { new: true });
+  if (!society) return Response.json({ error: "Not found" }, { status: 404 });
+  return Response.json({ society });
 }

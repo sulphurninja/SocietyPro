@@ -1,16 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { PageHeader } from "@/components/dashboard/page-header";
-import { DataToolbar } from "@/components/dashboard/data-toolbar";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -45,16 +37,23 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSocieties } from "@/lib/hooks/use-societies";
-import { cn } from "@/lib/utils";
+import Link from "next/link";
 import {
+  Building2,
+  CheckCircle2,
+  FileText,
+  Home,
   Loader2,
   Mail,
   MoreHorizontal,
   Pencil,
   Phone,
   Plus,
+  PowerOff,
+  Search,
   Trash2,
   Users,
+  UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -92,33 +91,14 @@ function societyName(m: MemberRow): string | null {
   return null;
 }
 
-function TableSkeletonRows() {
-  return (
-    <>
-      {Array.from({ length: 5 }).map((_, i) => (
-        <TableRow key={i} className="border-border/40">
-          <TableCell className="px-4 py-3">
-            <div className="h-4 w-36 max-w-full animate-pulse rounded-md bg-muted" />
-          </TableCell>
-          <TableCell className="px-4 py-3">
-            <div className="h-4 w-48 max-w-full animate-pulse rounded-md bg-muted" />
-          </TableCell>
-          <TableCell className="px-4 py-3">
-            <div className="h-4 w-28 max-w-full animate-pulse rounded-md bg-muted" />
-          </TableCell>
-          <TableCell className="px-4 py-3">
-            <div className="h-4 w-16 max-w-full animate-pulse rounded-md bg-muted" />
-          </TableCell>
-          <TableCell className="px-4 py-3">
-            <div className="h-5 w-16 animate-pulse rounded-full bg-muted" />
-          </TableCell>
-          <TableCell className="px-4 py-3 text-right">
-            <div className="ml-auto h-8 w-8 animate-pulse rounded-md bg-muted" />
-          </TableCell>
-        </TableRow>
-      ))}
-    </>
-  );
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
 }
 
 export function MembersPage({ dict, lang, role }: MembersPageProps) {
@@ -126,6 +106,23 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
   const auth = dict.auth ?? {};
   const membersDict = dict.members ?? {};
   const { societies } = useSocieties();
+
+  const societyItems = useMemo(
+    () => ({
+      all: `${common.all ?? "All"} ${dict.nav?.societies ?? "Societies"}`,
+      ...Object.fromEntries(societies.map((s) => [s._id, s.name])),
+    }),
+    [societies, common.all, dict.nav?.societies]
+  );
+
+  const statusItems = useMemo(
+    () => ({
+      all: common.all ?? "All",
+      active: common.active ?? "Active",
+      inactive: common.inactive ?? "Inactive",
+    }),
+    [common.all, common.active, common.inactive]
+  );
 
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -213,6 +210,14 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
         (m.flatNumber ?? "").toLowerCase().includes(q)
     );
   }, [members, statusFilter, societyFilter, search]);
+
+  const stats = useMemo(() => {
+    const total = members.length;
+    const active = members.filter((m) => m.isActive).length;
+    const inactive = total - active;
+    const withFlat = members.filter((m) => (m.flatNumber ?? "").trim().length > 0).length;
+    return { total, active, inactive, withFlat };
+  }, [members]);
 
   function openAdd() {
     setAddForm(emptyAddForm);
@@ -331,8 +336,12 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
     }
   }
 
-  const inputClass =
-    "h-10 bg-muted/30 border-border/60 shadow-none transition-colors focus-visible:bg-background";
+  const totalLabel =
+    lang === "mr"
+      ? `${filteredMembers.length} सदस्य${members.length !== filteredMembers.length ? ` (${members.length} एकूण)` : ""}`
+      : `${filteredMembers.length} member${filteredMembers.length === 1 ? "" : "s"}${
+          members.length !== filteredMembers.length ? ` of ${members.length}` : ""
+        }`;
 
   function RowActions({ member }: { member: MemberRow }) {
     return (
@@ -342,7 +351,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
             <Button
               variant="ghost"
               size="icon-sm"
-              className="text-muted-foreground hover:text-foreground"
+              className="text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100 data-[popup-open]:opacity-100"
               aria-label={common.actions ?? "Actions"}
               disabled={saving}
             />
@@ -354,6 +363,12 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
           <DropdownMenuItem className="gap-2" onClick={() => openEdit(member)}>
             <Pencil className="h-4 w-4" />
             {common.edit ?? "Edit"}
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild className="gap-2">
+            <Link href={`/${lang}/dashboard/members/${member._id}`}>
+              <FileText className="h-4 w-4" />
+              {lang === "en" ? "Master record" : "मास्टर नोंद"}
+            </Link>
           </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
@@ -368,286 +383,324 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
     );
   }
 
-  const totalLabel =
-    lang === "mr"
-      ? `${filteredMembers.length} सदस्य${members.length !== filteredMembers.length ? ` (${members.length} एकूण)` : ""}`
-      : `${filteredMembers.length} member${filteredMembers.length === 1 ? "" : "s"}${
-          members.length !== filteredMembers.length ? ` of ${members.length}` : ""
-        }`;
-
   return (
-    <div className="pb-8">
-      <PageHeader
-        title={membersDict.title ?? "Members"}
-        description={membersDict.contactInfo}
-        action={
-          <Button onClick={openAdd} className="gap-2">
-            <Plus className="h-4 w-4" aria-hidden />
+    <div className="space-y-6 pb-8">
+      {/* Hero header */}
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/10 via-background to-background p-6 sm:p-8">
+        <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute -left-8 bottom-0 h-40 w-40 rounded-full bg-sky-500/10 blur-3xl" />
+        <div className="relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur">
+              <Users className="w-3.5 h-3.5" />
+              {dict.nav?.members ?? membersDict.title ?? "Members"}
+            </div>
+            <h1 className="mt-3 text-3xl font-bold tracking-tight text-foreground">
+              {membersDict.title ?? "Members"}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {lang === "en"
+                ? "The complete directory of residents — owners, tenants and family — with contact info and membership status."
+                : "रहिवाशांची संपूर्ण यादी — मालक, भाडेकरू व कुटुंब — संपर्क व सभासदत्व स्थितीसह."}
+            </p>
+          </div>
+          <Button onClick={openAdd} className="gap-2" size="lg">
+            <Plus className="w-4 h-4" aria-hidden />
             {membersDict.addMember ?? "Add Member"}
           </Button>
-        }
-      />
+        </div>
+      </div>
 
-      <Card className="overflow-hidden border-border/60 shadow-sm">
-        <CardHeader className="space-y-4 border-b border-border/60 bg-muted/20 pb-4">
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
-            <div className="space-y-1">
-              <CardTitle className="text-lg font-semibold tracking-tight">
-                {membersDict.title ?? "Directory"}
-              </CardTitle>
-              <CardDescription className="text-sm">
-                {loading ? (
-                  <span className="inline-block h-4 w-40 animate-pulse rounded-md bg-muted" />
-                ) : (
-                  totalLabel
-                )}
-              </CardDescription>
+      {/* Stat tiles */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Card className="relative overflow-hidden border border-border/60 bg-gradient-to-br from-primary/15 to-primary/5 p-4 ring-1 ring-primary/20">
+          <div className="flex items-center justify-between">
+            <div className="rounded-lg bg-background/70 p-1.5 shadow-sm">
+              <Users className="w-4 h-4 text-primary" />
+            </div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
+              {lang === "en" ? "Total" : "एकूण"}
+            </span>
+          </div>
+          <div className="mt-3">
+            <div className="text-2xl font-semibold tabular-nums text-foreground">{stats.total}</div>
+            <div className="text-[11px] text-muted-foreground">
+              {lang === "en" ? "registered members" : "नोंदणीकृत सभासद"}
             </div>
           </div>
+        </Card>
+        <Card className="relative overflow-hidden border border-border/60 bg-gradient-to-br from-emerald-500/15 to-emerald-500/5 p-4 ring-1 ring-emerald-500/20">
+          <div className="flex items-center justify-between">
+            <div className="rounded-lg bg-background/70 p-1.5 shadow-sm">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            </div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
+              {common.active ?? "Active"}
+            </span>
+          </div>
+          <div className="mt-3">
+            <div className="text-2xl font-semibold tabular-nums text-foreground">{stats.active}</div>
+            <div className="text-[11px] text-muted-foreground">
+              {lang === "en" ? "currently living" : "सध्या राहणारे"}
+            </div>
+          </div>
+        </Card>
+        <Card className="relative overflow-hidden border border-border/60 bg-gradient-to-br from-amber-500/15 to-amber-500/5 p-4 ring-1 ring-amber-500/20">
+          <div className="flex items-center justify-between">
+            <div className="rounded-lg bg-background/70 p-1.5 shadow-sm">
+              <PowerOff className="w-4 h-4 text-amber-600" />
+            </div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-700">
+              {common.inactive ?? "Inactive"}
+            </span>
+          </div>
+          <div className="mt-3">
+            <div className="text-2xl font-semibold tabular-nums text-foreground">{stats.inactive}</div>
+            <div className="text-[11px] text-muted-foreground">
+              {lang === "en" ? "archived / moved out" : "जुने / स्थलांतरित"}
+            </div>
+          </div>
+        </Card>
+        <Card className="relative overflow-hidden border border-border/60 bg-gradient-to-br from-sky-500/15 to-sky-500/5 p-4 ring-1 ring-sky-500/20">
+          <div className="flex items-center justify-between">
+            <div className="rounded-lg bg-background/70 p-1.5 shadow-sm">
+              <Home className="w-4 h-4 text-sky-600" />
+            </div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-700">
+              {lang === "en" ? "Flats" : "सदनिका"}
+            </span>
+          </div>
+          <div className="mt-3">
+            <div className="text-2xl font-semibold tabular-nums text-foreground">{stats.withFlat}</div>
+            <div className="text-[11px] text-muted-foreground">
+              {lang === "en" ? "flats assigned" : "सदनिका दिलेले"}
+            </div>
+          </div>
+        </Card>
+      </div>
 
-          {!loading && members.length > 0 && (
-            <DataToolbar
-              searchValue={search}
-              onSearchChange={setSearch}
-              searchPlaceholder={searchPlaceholder}
+      {/* Filter panel */}
+      <Card className="p-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+          {role === "super_admin" && societies.length > 0 && (
+            <div className="md:col-span-4">
+              <Label className="mb-1 block text-xs text-muted-foreground">
+                <Building2 className="inline w-3 h-3 mr-1" />
+                {dict.nav?.societies ?? "Societies"}
+              </Label>
+              <Select
+                items={societyItems}
+                value={societyFilter}
+                onValueChange={(v) => {
+                  if (v) setSocietyFilter(v);
+                }}
+              >
+                <SelectTrigger className="h-10 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
+                    {common.all ?? "All"} {dict.nav?.societies ?? "Societies"}
+                  </SelectItem>
+                  {societies.map((s) => (
+                    <SelectItem key={s._id} value={s._id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <div
+            className={
+              role === "super_admin" && societies.length > 0
+                ? "md:col-span-3"
+                : "md:col-span-4"
+            }
+          >
+            <Label className="mb-1 block text-xs text-muted-foreground">
+              <UserCheck className="inline w-3 h-3 mr-1" />
+              {common.status ?? "Status"}
+            </Label>
+            <Select
+              value={statusFilter}
+              items={statusItems}
+              onValueChange={(v) => {
+                if (v === "all" || v === "active" || v === "inactive") setStatusFilter(v);
+              }}
             >
-              <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:min-w-[160px]">
-                <Label htmlFor="members-status-filter" className="sr-only">
-                  {common.status ?? "Status"}
-                </Label>
-                <Select
-                  value={statusFilter}
-                  onValueChange={(v) => {
-                    if (v === "all" || v === "active" || v === "inactive") setStatusFilter(v);
-                  }}
-                >
-                  <SelectTrigger
-                    id="members-status-filter"
-                    className="h-10 w-full bg-muted/30 border-border/60 shadow-none sm:w-[160px]"
-                    aria-label={common.status ?? "Status"}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{common.all ?? "All"}</SelectItem>
-                    <SelectItem value="active">{common.active ?? "Active"}</SelectItem>
-                    <SelectItem value="inactive">{common.inactive ?? "Inactive"}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              {role === "super_admin" && societies.length > 0 && (
-                <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:min-w-[180px]">
-                  <Label htmlFor="members-society-filter" className="sr-only">
-                    Society
-                  </Label>
-                  <Select
-                    value={societyFilter}
-                    onValueChange={(v) => {
-                      if (v) setSocietyFilter(v);
-                    }}
-                  >
-                    <SelectTrigger
-                      id="members-society-filter"
-                      className="h-10 w-full bg-muted/30 border-border/60 shadow-none sm:w-[180px]"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">
-                        {common.all ?? "All"} {dict.nav?.societies ?? "Societies"}
-                      </SelectItem>
-                      {societies.map((s) => (
-                        <SelectItem key={s._id} value={s._id}>
-                          {s.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </DataToolbar>
-          )}
-        </CardHeader>
-
-        <CardContent className="p-0">
-          {loading ? (
-            <>
-              <div className="hidden overflow-x-auto md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="border-border/60 bg-muted/30 hover:bg-muted/30">
-                      <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {auth.name}
-                      </TableHead>
-                      <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {auth.email}
-                      </TableHead>
-                      <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {auth.phone}
-                      </TableHead>
-                      <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {membersDict.flatNumber ?? "Flat"}
-                      </TableHead>
-                      <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {common.status ?? "Status"}
-                      </TableHead>
-                      <TableHead className="w-[72px] px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {common.actions ?? "Actions"}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    <TableSkeletonRows />
-                  </TableBody>
-                </Table>
-              </div>
-              <div className="grid gap-3 p-4 md:hidden">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Card key={i} className="border-border/60 shadow-none">
-                    <CardHeader className="space-y-2 pb-2">
-                      <div className="h-5 w-2/5 max-w-[160px] animate-pulse rounded-md bg-muted" />
-                      <div className="h-3 w-1/3 max-w-[100px] animate-pulse rounded-md bg-muted" />
-                    </CardHeader>
-                    <CardContent className="space-y-3 pt-0">
-                      <div className="h-4 w-full animate-pulse rounded-md bg-muted" />
-                      <div className="h-4 w-4/5 animate-pulse rounded-md bg-muted" />
-                      <div className="h-4 w-24 animate-pulse rounded-md bg-muted" />
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </>
-          ) : members.length === 0 ? (
-            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-muted/50 text-muted-foreground">
-                <Users className="h-7 w-7" aria-hidden />
-              </div>
-              <h3 className="text-base font-semibold text-foreground">
-                {membersDict.noMembers ?? "No members yet"}
-              </h3>
-              <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                {membersDict.contactInfo ?? "Add residents to get started."}
-              </p>
-              <Button onClick={openAdd} className="mt-6 gap-2">
-                <Plus className="h-4 w-4" aria-hidden />
-                {membersDict.addMember ?? "Add Member"}
-              </Button>
+              <SelectTrigger className="h-10 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{common.all ?? "All"}</SelectItem>
+                <SelectItem value="active">{common.active ?? "Active"}</SelectItem>
+                <SelectItem value="inactive">{common.inactive ?? "Inactive"}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div
+            className={
+              role === "super_admin" && societies.length > 0
+                ? "md:col-span-5"
+                : "md:col-span-8"
+            }
+          >
+            <Label className="mb-1 block text-xs text-muted-foreground">
+              {common.search ?? "Search"}
+            </Label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={searchPlaceholder}
+                className="h-10 w-full pl-9"
+              />
             </div>
-          ) : filteredMembers.length === 0 ? (
-            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-              <Users className="mb-3 h-10 w-10 text-muted-foreground/50" aria-hidden />
-              <p className="text-sm font-medium text-foreground">{common.noResults ?? "No results"}</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {lang === "mr"
-                  ? "फिल्टर किंवा शोध बदला."
-                  : "Try adjusting your search or status filter."}
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="hidden overflow-x-auto md:block">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="border-border/60 bg-muted/30 hover:bg-muted/30">
-                      <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {auth.name}
-                      </TableHead>
-                      <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {auth.email}
-                      </TableHead>
-                      <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {auth.phone}
-                      </TableHead>
-                      <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {membersDict.flatNumber ?? "Flat"}
-                      </TableHead>
-                      <TableHead className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {common.status ?? "Status"}
-                      </TableHead>
-                      <TableHead className="w-[72px] px-4 py-3 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                        {common.actions ?? "Actions"}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredMembers.map((m) => (
-                      <TableRow
-                        key={m._id}
-                        className="border-border/40 transition-colors hover:bg-muted/40"
-                      >
-                        <TableCell className="px-4 py-3 align-middle">
-                          <div className="flex flex-col gap-0.5">
-                            <span className="font-medium text-foreground">{m.name}</span>
-                            {societyName(m) && (
-                              <span className="text-xs text-muted-foreground">{societyName(m)}</span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="px-4 py-3 align-middle text-sm text-muted-foreground">
-                          {m.email}
-                        </TableCell>
-                        <TableCell className="px-4 py-3 align-middle text-sm text-muted-foreground">
-                          {m.phone}
-                        </TableCell>
-                        <TableCell className="px-4 py-3 align-middle text-sm text-muted-foreground">
-                          {m.flatNumber ?? "—"}
-                        </TableCell>
-                        <TableCell className="px-4 py-3 align-middle">
-                          <Badge variant={m.isActive ? "default" : "secondary"} className="font-normal">
-                            {m.isActive ? common.active : common.inactive}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="px-4 py-3 text-right align-middle">
-                          <RowActions member={m} />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-
-              <div className="grid gap-3 p-4 md:hidden">
-                {filteredMembers.map((m) => (
-                  <Card
-                    key={m._id}
-                    className="border-border/60 bg-card shadow-none transition-shadow hover:shadow-sm"
-                  >
-                    <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-2">
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <CardTitle className="text-base font-semibold leading-tight">{m.name}</CardTitle>
-                        {societyName(m) && (
-                          <CardDescription className="text-xs">{societyName(m)}</CardDescription>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <Badge variant={m.isActive ? "default" : "secondary"} className="font-normal">
-                          {m.isActive ? common.active : common.inactive}
-                        </Badge>
-                        <RowActions member={m} />
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-3 pt-0">
-                      <div className="flex items-start gap-2.5 text-sm text-muted-foreground">
-                        <Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/70" aria-hidden />
-                        <span className="break-all leading-snug">{m.email}</span>
-                      </div>
-                      <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
-                        <Phone className="h-4 w-4 shrink-0 text-muted-foreground/70" aria-hidden />
-                        <span className="leading-snug">{m.phone}</span>
-                      </div>
-                      <div className="border-t border-border/50 pt-3 text-sm">
-                        <span className="text-muted-foreground">{membersDict.flatNumber ?? "Flat"}: </span>
-                        <span className="font-medium text-foreground">{m.flatNumber ?? "—"}</span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </>
-          )}
-        </CardContent>
+          </div>
+        </div>
+        {!loading && members.length > 0 && (
+          <div className="mt-3 flex items-center gap-2 border-t border-border/60 pt-3 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+              {totalLabel}
+            </span>
+          </div>
+        )}
       </Card>
 
+      {/* Table */}
+      <Card className="overflow-hidden py-0">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/40 hover:bg-muted/40">
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {auth.name ?? "Name"}
+              </TableHead>
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {auth.email ?? "Email"}
+              </TableHead>
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {auth.phone ?? "Phone"}
+              </TableHead>
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {membersDict.flatNumber ?? "Flat"}
+              </TableHead>
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {common.status ?? "Status"}
+              </TableHead>
+              <TableHead className="w-[72px]" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={6} className="py-16 text-center text-muted-foreground">
+                  <div className="inline-flex items-center gap-2">
+                    <div className="h-3 w-3 animate-pulse rounded-full bg-primary/50" />
+                    {common.loading ?? "Loading"}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : members.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6} className="py-16 text-center">
+                  <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full border border-dashed border-border bg-muted/40">
+                    <Users className="h-6 w-6 text-muted-foreground/60" aria-hidden />
+                  </div>
+                  <p className="mt-4 text-sm font-medium text-foreground">
+                    {membersDict.noMembers ?? "No members yet"}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {membersDict.contactInfo ?? "Add residents to get started."}
+                  </p>
+                  <Button onClick={openAdd} className="mt-4 gap-1.5" size="sm">
+                    <Plus className="w-3.5 h-3.5" />
+                    {membersDict.addMember ?? "Add Member"}
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ) : filteredMembers.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6} className="py-16 text-center">
+                  <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full border border-dashed border-border bg-muted/40">
+                    <Search className="h-6 w-6 text-muted-foreground/60" aria-hidden />
+                  </div>
+                  <p className="mt-4 text-sm font-medium text-foreground">
+                    {common.noResults ?? "No results"}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {lang === "mr"
+                      ? "फिल्टर किंवा शोध बदला."
+                      : "Try adjusting your search or filters."}
+                  </p>
+                </TableCell>
+              </TableRow>
+            ) : (
+              filteredMembers.map((m) => {
+                const s = societyName(m);
+                return (
+                  <TableRow key={m._id} className="group">
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary/25 to-primary/5 text-[11px] font-semibold text-primary ring-1 ring-primary/20">
+                          {initialsOf(m.name) || "?"}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-medium text-foreground truncate">{m.name}</div>
+                          {s && (
+                            <div className="text-[11px] text-muted-foreground truncate">{s}</div>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Mail className="h-3.5 w-3.5 text-muted-foreground/70" aria-hidden />
+                        {m.email}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Phone className="h-3.5 w-3.5 text-muted-foreground/70" aria-hidden />
+                        {m.phone}
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-sm font-mono text-muted-foreground">
+                      {m.flatNumber ?? "—"}
+                    </TableCell>
+                    <TableCell>
+                      {m.isActive ? (
+                        <Badge
+                          variant="outline"
+                          className="gap-1.5 border-emerald-500/20 bg-emerald-500/10 text-emerald-700"
+                        >
+                          <CheckCircle2 className="w-3 h-3" />
+                          {common.active ?? "Active"}
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="gap-1.5 border-amber-500/20 bg-amber-500/10 text-amber-700"
+                        >
+                          <PowerOff className="w-3 h-3" />
+                          {common.inactive ?? "Inactive"}
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <RowActions member={m} />
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </Card>
+
+      {/* Add dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="sm:max-w-md" showCloseButton={!saving}>
           <form onSubmit={submitAdd}>
@@ -665,7 +718,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
                   autoComplete="name"
                   value={addForm.name}
                   onChange={(e) => setAddForm((f) => ({ ...f, name: e.target.value }))}
-                  className={inputClass}
+                  className="h-10"
                 />
               </div>
               <div className="grid gap-2">
@@ -678,7 +731,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
                   autoComplete="email"
                   value={addForm.email}
                   onChange={(e) => setAddForm((f) => ({ ...f, email: e.target.value }))}
-                  className={inputClass}
+                  className="h-10"
                 />
               </div>
               <div className="grid gap-2">
@@ -691,7 +744,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
                   autoComplete="tel"
                   value={addForm.phone}
                   onChange={(e) => setAddForm((f) => ({ ...f, phone: e.target.value }))}
-                  className={inputClass}
+                  className="h-10"
                 />
               </div>
               <div className="grid gap-2">
@@ -701,7 +754,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
                   name="flatNumber"
                   value={addForm.flatNumber}
                   onChange={(e) => setAddForm((f) => ({ ...f, flatNumber: e.target.value }))}
-                  className={inputClass}
+                  className="h-10"
                 />
               </div>
               <div className="grid gap-2">
@@ -714,7 +767,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
                     if (v === "default" || v === "custom") setAddPasswordMode(v);
                   }}
                 >
-                  <SelectTrigger id="add-password-mode" className={cn(inputClass, "w-full")}>
+                  <SelectTrigger id="add-password-mode" className="h-10 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -734,7 +787,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
                     value={addForm.password}
                     onChange={(e) => setAddForm((f) => ({ ...f, password: e.target.value }))}
                     placeholder="••••••••"
-                    className={inputClass}
+                    className="h-10"
                   />
                 </div>
               )}
@@ -752,6 +805,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
         </DialogContent>
       </Dialog>
 
+      {/* Edit dialog */}
       <Dialog open={!!editTarget} onOpenChange={(o) => !o && setEditTarget(null)}>
         <DialogContent className="sm:max-w-md" showCloseButton={!saving}>
           <form onSubmit={submitEdit}>
@@ -767,7 +821,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
                   required
                   value={editForm.name}
                   onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
-                  className={inputClass}
+                  className="h-10"
                 />
               </div>
               <div className="grid gap-2">
@@ -778,7 +832,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
                   required
                   value={editForm.email}
                   onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
-                  className={inputClass}
+                  className="h-10"
                 />
               </div>
               <div className="grid gap-2">
@@ -789,7 +843,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
                   required
                   value={editForm.phone}
                   onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
-                  className={inputClass}
+                  className="h-10"
                 />
               </div>
               <div className="grid gap-2">
@@ -798,7 +852,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
                   id="edit-flat"
                   value={editForm.flatNumber}
                   onChange={(e) => setEditForm((f) => ({ ...f, flatNumber: e.target.value }))}
-                  className={inputClass}
+                  className="h-10"
                 />
               </div>
               <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5">
@@ -821,7 +875,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
                     if (v === "unchanged" || v === "new") setEditPasswordMode(v);
                   }}
                 >
-                  <SelectTrigger id="edit-password-mode" className={cn(inputClass, "w-full")}>
+                  <SelectTrigger id="edit-password-mode" className="h-10 w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -840,7 +894,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
                     value={editForm.password}
                     onChange={(e) => setEditForm((f) => ({ ...f, password: e.target.value }))}
                     placeholder="—"
-                    className={inputClass}
+                    className="h-10"
                   />
                 </div>
               )}
@@ -858,6 +912,7 @@ export function MembersPage({ dict, lang, role }: MembersPageProps) {
         </DialogContent>
       </Dialog>
 
+      {/* Delete dialog */}
       <Dialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <DialogContent className="sm:max-w-sm" showCloseButton={!saving}>
           <DialogHeader>

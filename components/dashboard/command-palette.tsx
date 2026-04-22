@@ -24,6 +24,12 @@ import {
   LogOut,
   Globe,
   Search,
+  BookOpen,
+  Receipt,
+  Award,
+  TrendingUp,
+  Scale,
+  FileSpreadsheet,
 } from "lucide-react";
 
 interface CommandPaletteProps {
@@ -78,6 +84,13 @@ export function CommandPalette({ dict, lang, role }: CommandPaletteProps) {
     { key: "maintenance", icon: Wrench, label: dict.nav.maintenance, href: `/${lang}/dashboard/maintenance`, roles: ["super_admin", "society_admin", "member"] },
     { key: "complaints", icon: AlertTriangle, label: dict.nav.complaints, href: `/${lang}/dashboard/complaints`, roles: ["super_admin", "society_admin", "member"] },
     { key: "payments", icon: CreditCard, label: dict.nav.payments, href: `/${lang}/dashboard/payments`, roles: ["super_admin", "society_admin", "member"] },
+    { key: "accounts", icon: BookOpen, label: dict.nav.accounts, href: `/${lang}/dashboard/accounts`, roles: ["super_admin", "society_admin"] },
+    { key: "vouchers", icon: Receipt, label: dict.nav.vouchers, href: `/${lang}/dashboard/vouchers`, roles: ["super_admin", "society_admin"] },
+    { key: "new-voucher", icon: Receipt, label: (lang === "en" ? "New voucher" : "नवी पावती"), href: `/${lang}/dashboard/vouchers/new`, roles: ["super_admin", "society_admin"] },
+    { key: "shares", icon: Award, label: dict.nav.shares, href: `/${lang}/dashboard/shares`, roles: ["super_admin", "society_admin"] },
+    { key: "trial-balance", icon: FileSpreadsheet, label: dict.nav.trialBalance, href: `/${lang}/dashboard/reports/trial-balance`, roles: ["super_admin", "society_admin"] },
+    { key: "profit-loss", icon: TrendingUp, label: dict.nav.profitLoss, href: `/${lang}/dashboard/reports/profit-loss`, roles: ["super_admin", "society_admin"] },
+    { key: "balance-sheet", icon: Scale, label: dict.nav.balanceSheet, href: `/${lang}/dashboard/reports/balance-sheet`, roles: ["super_admin", "society_admin"] },
     { key: "profile", icon: User, label: dict.common.profile, href: `/${lang}/dashboard/profile`, roles: ["super_admin", "society_admin", "member"] },
   ].filter((p) => p.roles.includes(role));
 

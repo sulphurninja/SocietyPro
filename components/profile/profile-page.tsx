@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { PageHeader } from "@/components/dashboard/page-header";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -14,10 +13,22 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Loader2, Save, Shield, User, Lock, Globe } from "lucide-react";
+import {
+  Loader2,
+  Save,
+  Shield,
+  User,
+  Lock,
+  Globe,
+  Mail,
+  Phone,
+  Home,
+  UserCircle,
+  Settings2,
+} from "lucide-react";
 
 interface ProfilePageProps {
   dict: Record<string, Record<string, string>>;
@@ -35,6 +46,16 @@ interface UserProfile {
   preferredLanguage: string;
 }
 
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+
 export function ProfilePage({ dict, lang, role }: ProfilePageProps) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,6 +69,14 @@ export function ProfilePage({ dict, lang, role }: ProfilePageProps) {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
+
+  const languageItems = useMemo(
+    () => ({
+      en: dict.common.english ?? "English",
+      mr: dict.common.marathi ?? "मराठी",
+    }),
+    [dict.common.english, dict.common.marathi]
+  );
 
   useEffect(() => {
     fetch("/api/auth/profile")
@@ -125,165 +154,278 @@ export function ProfilePage({ dict, lang, role }: ProfilePageProps) {
     member: lang === "en" ? "Resident" : "रहिवासी",
   };
 
-  const initials = name
-    .split(" ")
-    .map((n) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
+  const roleTone: Record<string, string> = {
+    super_admin: "border-violet-500/20 bg-violet-500/10 text-violet-700",
+    society_admin: "border-sky-500/20 bg-sky-500/10 text-sky-700",
+    member: "border-emerald-500/20 bg-emerald-500/10 text-emerald-700",
+  };
+
+  const initials = initialsOf(name || user?.name || "");
 
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        <div className="inline-flex items-center gap-2 text-muted-foreground">
+          <div className="h-3 w-3 animate-pulse rounded-full bg-primary/50" />
+          {dict.common.loading}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-3xl">
-      <PageHeader
-        title={dict.common.profile}
-        description={lang === "en" ? "Manage your account settings" : "तुमच्या खात्याची सेटिंग्ज व्यवस्थापित करा"}
-      />
-
-      {/* Profile Header Card */}
-      <Card className="mb-6">
-        <CardContent className="pt-6">
+    <div className="space-y-6 pb-8">
+      {/* Hero header */}
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/10 via-background to-background p-6 sm:p-8">
+        <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute -left-8 bottom-0 h-40 w-40 rounded-full bg-violet-500/10 blur-3xl" />
+        <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-5">
-            <Avatar className="h-16 w-16 border-2 border-border">
-              <AvatarFallback className="bg-gradient-to-br from-primary to-primary/70 text-white text-xl font-bold">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1 min-w-0">
-              <h2 className="text-xl font-bold text-foreground">{user?.name}</h2>
-              <p className="text-sm text-muted-foreground">{user?.email}</p>
-              <div className="flex items-center gap-2 mt-2">
-                <Badge variant="secondary" className="gap-1.5">
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/30 to-primary/5 text-2xl font-bold text-primary ring-1 ring-primary/20 shadow-sm">
+              {initials || "?"}
+            </div>
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur">
+                <UserCircle className="w-3.5 h-3.5" />
+                {dict.common.profile}
+              </div>
+              <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground truncate">
+                {user?.name}
+              </h1>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className={`gap-1.5 ${roleTone[role] ?? ""}`}>
                   <Shield className="w-3 h-3" />
-                  {roleLabels[role]}
+                  {roleLabels[role] ?? role}
                 </Badge>
                 {user?.flatNumber && (
-                  <Badge variant="outline">{user.flatNumber}</Badge>
+                  <Badge
+                    variant="outline"
+                    className="gap-1.5 border-sky-500/20 bg-sky-500/10 text-sky-700"
+                  >
+                    <Home className="w-3 h-3" />
+                    {user.flatNumber}
+                  </Badge>
+                )}
+                {user?.email && (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Mail className="w-3 h-3" />
+                    {user.email}
+                  </span>
                 )}
               </div>
             </div>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      {/* Personal Info */}
-      <Card className="mb-6">
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <User className="w-4 h-4 text-muted-foreground" />
-            {lang === "en" ? "Personal Information" : "वैयक्तिक माहिती"}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>{dict.auth.name}</Label>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="h-10"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>{dict.auth.phone}</Label>
-              <Input
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="h-10"
-              />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label>{dict.auth.email}</Label>
-            <Input value={user?.email || ""} disabled className="h-10 bg-muted/50" />
-          </div>
-          <div className="space-y-2">
-            <Label className="flex items-center gap-1.5">
-              <Globe className="w-3.5 h-3.5 text-muted-foreground" />
-              {dict.common.language}
-            </Label>
-            <Select value={preferredLang} onValueChange={(v) => { if (v) setPreferredLang(v); }}>
-              <SelectTrigger className="h-10 w-full sm:w-48">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="en">{dict.common.english}</SelectItem>
-                <SelectItem value="mr">{dict.common.marathi}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <Separator />
-          <div className="flex justify-end">
-            <Button onClick={handleSaveProfile} disabled={saving} className="gap-2">
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-              {dict.common.save}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <Tabs defaultValue="personal" className="gap-4">
+        <TabsList>
+          <TabsTrigger value="personal" className="gap-1.5">
+            <User className="w-3.5 h-3.5" />
+            {lang === "en" ? "Personal" : "वैयक्तिक"}
+          </TabsTrigger>
+          <TabsTrigger value="preferences" className="gap-1.5">
+            <Settings2 className="w-3.5 h-3.5" />
+            {lang === "en" ? "Preferences" : "प्राधान्ये"}
+          </TabsTrigger>
+          <TabsTrigger value="security" className="gap-1.5">
+            <Lock className="w-3.5 h-3.5" />
+            {lang === "en" ? "Security" : "सुरक्षा"}
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Change Password */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Lock className="w-4 h-4 text-muted-foreground" />
-            {lang === "en" ? "Change Password" : "पासवर्ड बदला"}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label>{lang === "en" ? "Current Password" : "सध्याचा पासवर्ड"}</Label>
-            <Input
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="h-10"
-              placeholder="••••••••"
-            />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>{lang === "en" ? "New Password" : "नवीन पासवर्ड"}</Label>
-              <Input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="h-10"
-                placeholder="Min. 8 characters"
-              />
+        <TabsContent value="personal">
+          <Card className="p-6">
+            <div className="mb-4 flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 ring-1 ring-sky-500/20">
+                <User className="w-4 h-4 text-sky-600" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold">
+                  {lang === "en" ? "Personal Information" : "वैयक्तिक माहिती"}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {lang === "en"
+                    ? "How we address you and stay in touch"
+                    : "आम्ही तुमच्याशी कसे संपर्क साधतो"}
+                </p>
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>{dict.auth.confirmPassword}</Label>
-              <Input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="h-10"
-                placeholder="••••••••"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <Label className="mb-1 block text-xs text-muted-foreground">
+                  {dict.auth.name}
+                </Label>
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="h-10 w-full"
+                />
+              </div>
+              <div>
+                <Label className="mb-1 block text-xs text-muted-foreground">
+                  <Phone className="inline w-3 h-3 mr-1" />
+                  {dict.auth.phone}
+                </Label>
+                <Input
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="h-10 w-full"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <Label className="mb-1 block text-xs text-muted-foreground">
+                  <Mail className="inline w-3 h-3 mr-1" />
+                  {dict.auth.email}
+                </Label>
+                <Input
+                  value={user?.email || ""}
+                  disabled
+                  className="h-10 w-full bg-muted/40"
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {lang === "en"
+                    ? "Email changes require administrator assistance."
+                    : "ईमेल बदलण्यासाठी प्रशासकाची मदत आवश्यक आहे."}
+                </p>
+              </div>
             </div>
-          </div>
-          <Separator />
-          <div className="flex justify-end">
-            <Button
-              onClick={handleChangePassword}
-              disabled={changingPassword || !currentPassword || !newPassword}
-              variant="outline"
-              className="gap-2"
-            >
-              {changingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
-              {lang === "en" ? "Update Password" : "पासवर्ड अपडेट करा"}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+            <Separator className="my-5" />
+            <div className="flex justify-end">
+              <Button onClick={handleSaveProfile} disabled={saving} className="gap-2">
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                {dict.common.save}
+              </Button>
+            </div>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="preferences">
+          <Card className="p-6">
+            <div className="mb-4 flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 ring-1 ring-emerald-500/20">
+                <Settings2 className="w-4 h-4 text-emerald-600" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold">
+                  {lang === "en" ? "App Preferences" : "ऍप प्राधान्ये"}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {lang === "en"
+                    ? "Your preferred interface language"
+                    : "तुमची पसंतीची इंटरफेस भाषा"}
+                </p>
+              </div>
+            </div>
+            <div className="max-w-sm">
+              <Label className="mb-1 block text-xs text-muted-foreground">
+                <Globe className="inline w-3 h-3 mr-1" />
+                {dict.common.language}
+              </Label>
+              <Select
+                value={preferredLang}
+                items={languageItems}
+                onValueChange={(v) => {
+                  if (v) setPreferredLang(v);
+                }}
+              >
+                <SelectTrigger className="h-10 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="en">{dict.common.english}</SelectItem>
+                  <SelectItem value="mr">{dict.common.marathi}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Separator className="my-5" />
+            <div className="flex justify-end">
+              <Button onClick={handleSaveProfile} disabled={saving} className="gap-2">
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                {dict.common.save}
+              </Button>
+            </div>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="security">
+          <Card className="p-6">
+            <div className="mb-4 flex items-center gap-2">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/10 ring-1 ring-rose-500/20">
+                <Lock className="w-4 h-4 text-rose-600" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold">
+                  {lang === "en" ? "Change Password" : "पासवर्ड बदला"}
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {lang === "en"
+                    ? "Use a strong password of at least 8 characters."
+                    : "किमान 8 अक्षरांचा मजबूत पासवर्ड वापरा."}
+                </p>
+              </div>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <Label className="mb-1 block text-xs text-muted-foreground">
+                  {lang === "en" ? "Current Password" : "सध्याचा पासवर्ड"}
+                </Label>
+                <Input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="h-10 w-full"
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <Label className="mb-1 block text-xs text-muted-foreground">
+                    {lang === "en" ? "New Password" : "नवीन पासवर्ड"}
+                  </Label>
+                  <Input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="h-10 w-full"
+                    placeholder={lang === "en" ? "Min. 8 characters" : "किमान 8 अक्षरे"}
+                    autoComplete="new-password"
+                  />
+                </div>
+                <div>
+                  <Label className="mb-1 block text-xs text-muted-foreground">
+                    {dict.auth.confirmPassword}
+                  </Label>
+                  <Input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="h-10 w-full"
+                    placeholder="••••••••"
+                    autoComplete="new-password"
+                  />
+                </div>
+              </div>
+            </div>
+            <Separator className="my-5" />
+            <div className="flex justify-end">
+              <Button
+                onClick={handleChangePassword}
+                disabled={changingPassword || !currentPassword || !newPassword}
+                className="gap-2"
+              >
+                {changingPassword ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Lock className="w-4 h-4" />
+                )}
+                {lang === "en" ? "Update Password" : "पासवर्ड अपडेट करा"}
+              </Button>
+            </div>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

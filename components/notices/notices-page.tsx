@@ -1,20 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Calendar, Loader2, Megaphone, Plus } from "lucide-react";
+import {
+  Calendar,
+  Loader2,
+  Megaphone,
+  Plus,
+  Search,
+  Building2,
+  Sparkles,
+  PartyPopper,
+  AlertTriangle,
+  Wrench,
+  CalendarDays,
+  User,
+  Tag,
+} from "lucide-react";
 import { toast } from "sonner";
 
-import { DataToolbar } from "@/components/dashboard/data-toolbar";
-import { PageHeader } from "@/components/dashboard/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -32,9 +38,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useSocieties } from "@/lib/hooks/use-societies";
-import { cn } from "@/lib/utils";
 
 type NoticeCategory = "general" | "maintenance" | "event" | "emergency";
 
@@ -59,6 +72,36 @@ interface NoticeRecord {
   societyId?: PopulatedRef | string;
 }
 
+const CATEGORY_META: Record<
+  NoticeCategory,
+  { badge: string; chip: string; accent: string; icon: React.ReactNode }
+> = {
+  general: {
+    badge: "bg-sky-500/10 text-sky-700 border-sky-500/20",
+    chip: "from-sky-500/15 to-sky-500/5 ring-sky-500/20",
+    accent: "text-sky-700",
+    icon: <Megaphone className="h-4 w-4 text-sky-600" />,
+  },
+  maintenance: {
+    badge: "bg-amber-500/10 text-amber-700 border-amber-500/20",
+    chip: "from-amber-500/15 to-amber-500/5 ring-amber-500/20",
+    accent: "text-amber-700",
+    icon: <Wrench className="h-4 w-4 text-amber-600" />,
+  },
+  event: {
+    badge: "bg-emerald-500/10 text-emerald-700 border-emerald-500/20",
+    chip: "from-emerald-500/15 to-emerald-500/5 ring-emerald-500/20",
+    accent: "text-emerald-700",
+    icon: <PartyPopper className="h-4 w-4 text-emerald-600" />,
+  },
+  emergency: {
+    badge: "bg-rose-500/10 text-rose-700 border-rose-500/20",
+    chip: "from-rose-500/15 to-rose-500/5 ring-rose-500/20",
+    accent: "text-rose-700",
+    icon: <AlertTriangle className="h-4 w-4 text-rose-600" />,
+  },
+};
+
 function getPostedByName(notice: NoticeRecord): string | undefined {
   const ref = notice.createdBy;
   if (ref && typeof ref === "object" && "name" in ref && ref.name) {
@@ -75,57 +118,41 @@ function getSocietyName(notice: NoticeRecord): string | undefined {
   return undefined;
 }
 
-function cardTopBorderClass(category: NoticeCategory): string {
-  switch (category) {
-    case "general":
-      return "border-t-4 border-t-primary";
-    case "maintenance":
-      return "border-t-4 border-t-amber-500";
-    case "event":
-      return "border-t-4 border-t-emerald-500";
-    case "emergency":
-      return "border-t-4 border-t-destructive";
-    default:
-      return "border-t-4 border-t-border";
-  }
-}
-
-function categoryBadgeProps(category: NoticeCategory): {
-  variant: "outline" | "destructive";
-  className?: string;
-} {
-  switch (category) {
-    case "general":
-      return {
-        variant: "outline",
-        className:
-          "border-primary/60 bg-primary/5 text-primary hover:bg-primary/10",
-      };
-    case "maintenance":
-      return {
-        variant: "outline",
-        className:
-          "border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-300",
-      };
-    case "event":
-      return {
-        variant: "outline",
-        className:
-          "border-emerald-500/50 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300",
-      };
-    case "emergency":
-      return { variant: "destructive" };
-    default:
-      return { variant: "outline" };
-  }
-}
-
 export function NoticesPage({ dict, lang, role }: NoticesPageProps) {
   const n = dict.notices;
   const c = dict.common;
   const auth = dict.auth;
 
   const { societies } = useSocieties();
+
+  const societyItems = useMemo(
+    () => ({
+      all: `${c.all ?? "All"} ${dict.nav?.societies ?? "Societies"}`,
+      ...Object.fromEntries(societies.map((s) => [s._id, s.name])),
+    }),
+    [societies, c.all, dict.nav?.societies]
+  );
+
+  const categoryFilterItems = useMemo(
+    () => ({
+      all: c.all,
+      general: n.general,
+      maintenance: n.maintenance,
+      event: n.event,
+      emergency: n.emergency,
+    }),
+    [c.all, n.general, n.maintenance, n.event, n.emergency]
+  );
+
+  const categoryFormItems = useMemo(
+    () => ({
+      general: n.general,
+      maintenance: n.maintenance,
+      event: n.event,
+      emergency: n.emergency,
+    }),
+    [n.general, n.maintenance, n.event, n.emergency]
+  );
 
   const canManage = role === "super_admin" || role === "society_admin";
 
@@ -151,19 +178,9 @@ export function NoticesPage({ dict, lang, role }: NoticesPageProps) {
     [lang]
   );
 
-  const categoryItems = useMemo(
-    () => ({
-      general: n.general,
-      maintenance: n.maintenance,
-      event: n.event,
-      emergency: n.emergency,
-    }),
-    [n.general, n.maintenance, n.event, n.emergency]
-  );
-
   const categoryLabel = useCallback(
-    (key: NoticeCategory) => categoryItems[key],
-    [categoryItems]
+    (key: NoticeCategory) => categoryFormItems[key],
+    [categoryFormItems]
   );
 
   const loadNotices = useCallback(async () => {
@@ -215,6 +232,30 @@ export function NoticesPage({ dict, lang, role }: NoticesPageProps) {
     });
   }, [notices, search, categoryFilter, societyFilter]);
 
+  const stats = useMemo(() => {
+    const now = new Date();
+    const thisMonth = now.getMonth();
+    const thisYear = now.getFullYear();
+    let total = 0;
+    let events = 0;
+    let emergencies = 0;
+    let monthCount = 0;
+    for (const notice of notices) {
+      total++;
+      if (notice.category === "event") events++;
+      if (notice.category === "emergency") emergencies++;
+      const d = new Date(notice.createdAt);
+      if (
+        !Number.isNaN(d.getTime()) &&
+        d.getMonth() === thisMonth &&
+        d.getFullYear() === thisYear
+      ) {
+        monthCount++;
+      }
+    }
+    return { total, events, emergencies, monthCount };
+  }, [notices]);
+
   async function handlePublish(e: React.FormEvent) {
     e.preventDefault();
     const trimmedTitle = title.trim();
@@ -250,79 +291,349 @@ export function NoticesPage({ dict, lang, role }: NoticesPageProps) {
   }
 
   return (
-    <div className="space-y-0">
-      <PageHeader
-        title={n.title}
-        action={
-          canManage ? (
-            <Button onClick={() => setDialogOpen(true)} className="gap-2">
-              <Plus className="size-4" aria-hidden />
+    <div className="space-y-6">
+      {/* Hero header */}
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/10 via-background to-background p-6 sm:p-8">
+        <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute -left-8 bottom-0 h-40 w-40 rounded-full bg-sky-500/10 blur-3xl" />
+        <div className="relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-1 text-[11px] font-medium text-muted-foreground backdrop-blur">
+              <Megaphone className="w-3.5 h-3.5" />
+              {lang === "en" ? "Communication · Notices" : "संवाद · सूचना"}
+            </div>
+            <h1 className="mt-3 text-3xl font-bold tracking-tight text-foreground">
+              {n.title}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {lang === "en"
+                ? "Broadcast announcements, event invites and emergency alerts to every flat in seconds."
+                : "प्रत्येक सदनिकेस काही सेकंदांत घोषणा, कार्यक्रम आमंत्रण व आपत्कालीन सूचना पोहोचवा."}
+            </p>
+          </div>
+          {canManage && (
+            <Button
+              onClick={() => setDialogOpen(true)}
+              size="lg"
+              className="gap-2"
+            >
+              <Plus className="w-4 h-4" />
               {n.addNotice}
             </Button>
-          ) : undefined
-        }
-      />
+          )}
+        </div>
+      </div>
 
-      <DataToolbar
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={c.search}
-      >
-        <Select
-          value={categoryFilter}
-          onValueChange={(v) =>
-            setCategoryFilter((v as "all" | NoticeCategory) ?? "all")
-          }
-        >
-          <SelectTrigger
-            className="h-9 w-full min-w-[11rem] sm:w-44 bg-muted/30 border-border/60"
-            aria-label={n.category}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{c.all}</SelectItem>
-            <SelectItem value="general">{n.general}</SelectItem>
-            <SelectItem value="maintenance">{n.maintenance}</SelectItem>
-            <SelectItem value="event">{n.event}</SelectItem>
-            <SelectItem value="emergency">{n.emergency}</SelectItem>
-          </SelectContent>
-        </Select>
-        {role === "super_admin" && societies.length > 0 && (
-          <Select
-            value={societyFilter}
-            onValueChange={(v) => {
-              if (v) setSocietyFilter(v);
-            }}
-          >
-            <SelectTrigger className="h-9 w-full min-w-[11rem] sm:w-48 bg-muted/30 border-border/60">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{c.all} Societies</SelectItem>
-              {societies.map((s) => (
-                <SelectItem key={s._id} value={s._id}>
-                  {s.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      </DataToolbar>
+      {/* Stat tiles */}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Card className="relative overflow-hidden border border-border/60 bg-gradient-to-br from-sky-500/15 to-sky-500/5 p-4 ring-1 ring-sky-500/20">
+          <div className="flex items-center justify-between">
+            <div className="rounded-lg bg-background/70 p-1.5 shadow-sm">
+              <Megaphone className="w-4 h-4 text-sky-600" />
+            </div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-sky-700">
+              {lang === "en" ? "Total" : "एकूण"}
+            </span>
+          </div>
+          <div className="mt-3">
+            <div className="text-2xl font-semibold tabular-nums">
+              {stats.total}
+            </div>
+            <div className="text-[11px] text-muted-foreground">
+              {lang === "en" ? "notices posted" : "सूचना"}
+            </div>
+          </div>
+        </Card>
+        <Card className="relative overflow-hidden border border-border/60 bg-gradient-to-br from-emerald-500/15 to-emerald-500/5 p-4 ring-1 ring-emerald-500/20">
+          <div className="flex items-center justify-between">
+            <div className="rounded-lg bg-background/70 p-1.5 shadow-sm">
+              <PartyPopper className="w-4 h-4 text-emerald-600" />
+            </div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">
+              {n.event}
+            </span>
+          </div>
+          <div className="mt-3">
+            <div className="text-2xl font-semibold tabular-nums">
+              {stats.events}
+            </div>
+            <div className="text-[11px] text-muted-foreground">
+              {lang === "en" ? "event notices" : "कार्यक्रम सूचना"}
+            </div>
+          </div>
+        </Card>
+        <Card className="relative overflow-hidden border border-border/60 bg-gradient-to-br from-rose-500/15 to-rose-500/5 p-4 ring-1 ring-rose-500/20">
+          <div className="flex items-center justify-between">
+            <div className="rounded-lg bg-background/70 p-1.5 shadow-sm">
+              <AlertTriangle className="w-4 h-4 text-rose-600" />
+            </div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-rose-700">
+              {n.emergency}
+            </span>
+          </div>
+          <div className="mt-3">
+            <div className="text-2xl font-semibold tabular-nums">
+              {stats.emergencies}
+            </div>
+            <div className="text-[11px] text-muted-foreground">
+              {lang === "en" ? "critical alerts" : "गंभीर इशारे"}
+            </div>
+          </div>
+        </Card>
+        <Card className="relative overflow-hidden border border-border/60 bg-gradient-to-br from-violet-500/15 to-violet-500/5 p-4 ring-1 ring-violet-500/20">
+          <div className="flex items-center justify-between">
+            <div className="rounded-lg bg-background/70 p-1.5 shadow-sm">
+              <CalendarDays className="w-4 h-4 text-violet-600" />
+            </div>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-violet-700">
+              {lang === "en" ? "This Month" : "या महिन्यात"}
+            </span>
+          </div>
+          <div className="mt-3">
+            <div className="text-2xl font-semibold tabular-nums">
+              {stats.monthCount}
+            </div>
+            <div className="text-[11px] text-muted-foreground">
+              {lang === "en" ? "recent posts" : "नुकत्याच सूचना"}
+            </div>
+          </div>
+        </Card>
+      </div>
 
+      {/* Filter panel */}
+      <Card className="p-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+          {role === "super_admin" && societies.length > 0 && (
+            <div className="md:col-span-3">
+              <Label className="mb-1 block text-xs text-muted-foreground">
+                <Building2 className="inline w-3 h-3 mr-1" />
+                {dict.nav?.societies ?? "Societies"}
+              </Label>
+              <Select
+                value={societyFilter}
+                onValueChange={(v) => {
+                  if (v) setSocietyFilter(v);
+                }}
+                items={societyItems}
+              >
+                <SelectTrigger className="h-10 w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
+                    {c.all} {dict.nav?.societies ?? "Societies"}
+                  </SelectItem>
+                  {societies.map((s) => (
+                    <SelectItem key={s._id} value={s._id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <div
+            className={
+              role === "super_admin" && societies.length > 0
+                ? "md:col-span-3"
+                : "md:col-span-4"
+            }
+          >
+            <Label className="mb-1 block text-xs text-muted-foreground">
+              <Tag className="inline w-3 h-3 mr-1" />
+              {n.category}
+            </Label>
+            <Select
+              value={categoryFilter}
+              onValueChange={(v) =>
+                setCategoryFilter((v as "all" | NoticeCategory) ?? "all")
+              }
+              items={categoryFilterItems}
+            >
+              <SelectTrigger className="h-10 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{c.all}</SelectItem>
+                <SelectItem value="general">{n.general}</SelectItem>
+                <SelectItem value="maintenance">{n.maintenance}</SelectItem>
+                <SelectItem value="event">{n.event}</SelectItem>
+                <SelectItem value="emergency">{n.emergency}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div
+            className={
+              role === "super_admin" && societies.length > 0
+                ? "md:col-span-6"
+                : "md:col-span-8"
+            }
+          >
+            <Label className="mb-1 block text-xs text-muted-foreground">
+              {c.search}
+            </Label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={
+                  lang === "en"
+                    ? "Search by notice title…"
+                    : "शीर्षकाने शोधा…"
+                }
+                className="h-10 w-full pl-9"
+              />
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Table */}
+      <Card className="overflow-hidden py-0">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/40 hover:bg-muted/40">
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {n.noticeTitle}
+              </TableHead>
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {n.category}
+              </TableHead>
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {n.postedBy}
+              </TableHead>
+              {role === "super_admin" && (
+                <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {dict.nav?.societies ?? "Society"}
+                </TableHead>
+              )}
+              <TableHead className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {c.date}
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell
+                  colSpan={role === "super_admin" ? 5 : 4}
+                  className="py-16 text-center text-muted-foreground"
+                >
+                  <div className="inline-flex items-center gap-2">
+                    <div className="h-3 w-3 animate-pulse rounded-full bg-primary/50" />
+                    {c.loading}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : filteredNotices.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={role === "super_admin" ? 5 : 4}
+                  className="py-16 text-center"
+                >
+                  <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full border border-dashed border-border bg-muted/40">
+                    <Megaphone className="h-6 w-6 text-muted-foreground/60" />
+                  </div>
+                  <p className="mt-4 text-sm font-medium text-foreground">
+                    {notices.length === 0 ? n.noNotices : c.noResults}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {lang === "en"
+                      ? "Post your first notice to keep residents informed."
+                      : "रहिवाशांना माहिती देण्यासाठी पहिली सूचना प्रसिद्ध करा."}
+                  </p>
+                  {canManage && notices.length === 0 && (
+                    <Button
+                      size="sm"
+                      className="mt-4 gap-1.5"
+                      onClick={() => setDialogOpen(true)}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      {n.addNotice}
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ) : (
+              filteredNotices.map((notice) => {
+                const meta = CATEGORY_META[notice.category];
+                const postedBy = getPostedByName(notice);
+                const societyName = getSocietyName(notice);
+                return (
+                  <TableRow key={notice._id} className="group">
+                    <TableCell className="max-w-sm">
+                      <div className="font-medium text-foreground">
+                        {notice.title}
+                      </div>
+                      <div className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+                        {notice.content.trim()}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className={`gap-1.5 ${meta.badge}`}
+                      >
+                        {meta.icon}
+                        {categoryLabel(notice.category)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      <div className="inline-flex items-center gap-1.5">
+                        <User className="h-3.5 w-3.5 opacity-60" />
+                        {postedBy ?? "—"}
+                      </div>
+                    </TableCell>
+                    {role === "super_admin" && (
+                      <TableCell className="text-sm text-muted-foreground">
+                        {societyName ?? "—"}
+                      </TableCell>
+                    )}
+                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+                      <div className="inline-flex items-center gap-1.5">
+                        <Calendar className="h-3.5 w-3.5 opacity-60" />
+                        <time dateTime={notice.createdAt}>
+                          {dateFormatter.format(new Date(notice.createdAt))}
+                        </time>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
+      </Card>
+
+      {/* Create notice dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-lg" showCloseButton>
           <form onSubmit={handlePublish}>
             <DialogHeader>
-              <DialogTitle>{n.addNotice}</DialogTitle>
-              <DialogDescription className="sr-only">
-                {n.noticeTitle}, {n.content}, {n.category}
-              </DialogDescription>
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-sky-500/20 to-sky-500/5 ring-1 ring-sky-500/30">
+                  <Megaphone className="h-5 w-5 text-sky-600" />
+                </div>
+                <div>
+                  <DialogTitle>{n.addNotice}</DialogTitle>
+                  <DialogDescription>
+                    {lang === "en"
+                      ? "Publish an announcement visible to every member of this society."
+                      : "या संस्थेच्या सर्व सभासदांना दिसणारी घोषणा प्रसिद्ध करा."}
+                  </DialogDescription>
+                </div>
+              </div>
             </DialogHeader>
 
-            <div className="grid gap-4 py-2">
+            <div className="grid gap-4 py-4">
               <div className="grid gap-2">
-                <Label htmlFor="notice-title">{n.noticeTitle}</Label>
+                <Label
+                  htmlFor="notice-title"
+                  className="text-xs text-muted-foreground"
+                >
+                  {n.noticeTitle}
+                </Label>
                 <Input
                   id="notice-title"
                   name="title"
@@ -330,11 +641,17 @@ export function NoticesPage({ dict, lang, role }: NoticesPageProps) {
                   onChange={(e) => setTitle(e.target.value)}
                   maxLength={200}
                   autoComplete="off"
+                  className="h-10 w-full"
                 />
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="notice-content">{n.content}</Label>
+                <Label
+                  htmlFor="notice-content"
+                  className="text-xs text-muted-foreground"
+                >
+                  {n.content}
+                </Label>
                 <Textarea
                   id="notice-content"
                   name="content"
@@ -346,16 +663,22 @@ export function NoticesPage({ dict, lang, role }: NoticesPageProps) {
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="notice-category">{n.category}</Label>
+                <Label
+                  htmlFor="notice-category"
+                  className="text-xs text-muted-foreground"
+                >
+                  {n.category}
+                </Label>
                 <Select
                   value={category}
                   onValueChange={(v) =>
                     setCategory((v as NoticeCategory) ?? "general")
                   }
+                  items={categoryFormItems}
                 >
                   <SelectTrigger
                     id="notice-category"
-                    className="w-full min-w-0"
+                    className="h-10 w-full"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -366,6 +689,15 @@ export function NoticesPage({ dict, lang, role }: NoticesPageProps) {
                     <SelectItem value="emergency">{n.emergency}</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+
+              <div className="rounded-lg border border-border bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 p-3 text-xs text-muted-foreground">
+                <div className="inline-flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 text-primary" />
+                  {lang === "en"
+                    ? "Notices are delivered instantly to every logged-in resident."
+                    : "सूचना तत्काळ प्रत्येक लॉग-इन रहिवाशाला पोहोचतात."}
+                </div>
               </div>
             </div>
 
@@ -388,124 +720,6 @@ export function NoticesPage({ dict, lang, role }: NoticesPageProps) {
           </form>
         </DialogContent>
       </Dialog>
-
-      {loading ? (
-        <div
-          className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
-          role="status"
-          aria-live="polite"
-          aria-busy="true"
-        >
-          {Array.from({ length: 6 }, (_, i) => (
-            <Card
-              key={i}
-              className="overflow-hidden border-border/60 bg-card/50 shadow-sm"
-            >
-              <div className="h-1 w-full animate-pulse bg-muted" />
-              <CardHeader className="space-y-3 pb-2">
-                <div className="h-4 w-3/4 max-w-[240px] animate-pulse rounded-md bg-muted" />
-                <div className="h-5 w-20 animate-pulse rounded-full bg-muted" />
-              </CardHeader>
-              <CardContent className="space-y-3 pt-0">
-                <div className="space-y-2">
-                  <div className="h-3 w-full animate-pulse rounded bg-muted" />
-                  <div className="h-3 w-full animate-pulse rounded bg-muted" />
-                  <div className="h-3 w-2/3 animate-pulse rounded bg-muted" />
-                </div>
-                <div className="flex items-center gap-2 pt-2">
-                  <div className="size-4 shrink-0 animate-pulse rounded bg-muted" />
-                  <div className="h-3 w-36 animate-pulse rounded bg-muted" />
-                </div>
-                <div className="h-3 w-28 animate-pulse rounded bg-muted" />
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : filteredNotices.length === 0 ? (
-        <div className="flex min-h-[240px] flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border/80 bg-muted/20 px-6 py-12 text-center">
-          <div className="flex size-14 items-center justify-center rounded-full bg-muted/50">
-            <Megaphone
-              className="size-7 text-muted-foreground"
-              strokeWidth={1.5}
-              aria-hidden
-            />
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-medium text-foreground">
-              {notices.length === 0 ? n.noNotices : c.noResults}
-            </p>
-            {notices.length > 0 ? (
-              <p className="text-xs text-muted-foreground">
-                {c.search} · {n.category}
-              </p>
-            ) : null}
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredNotices.map((notice) => {
-            const postedBy = getPostedByName(notice);
-            const societyName = getSocietyName(notice);
-            const badge = categoryBadgeProps(notice.category);
-            return (
-              <Card
-                key={notice._id}
-                className={cn(
-                  "flex flex-col overflow-hidden border-border/70 bg-card shadow-sm transition-shadow hover:shadow-md",
-                  cardTopBorderClass(notice.category)
-                )}
-              >
-                <CardHeader className="gap-3 space-y-0 pb-3 pt-5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <CardTitle className="line-clamp-2 text-base font-semibold leading-snug tracking-tight">
-                      {notice.title}
-                    </CardTitle>
-                    <Badge
-                      variant={badge.variant}
-                      className={cn("shrink-0 font-medium", badge.className)}
-                    >
-                      {categoryLabel(notice.category)}
-                    </Badge>
-                  </div>
-                  {role === "super_admin" && societyName ? (
-                    <CardDescription className="line-clamp-1 text-xs">
-                      {dict.nav.societies}: {societyName}
-                    </CardDescription>
-                  ) : null}
-                </CardHeader>
-                <CardContent className="mt-auto flex flex-1 flex-col gap-4 pt-0">
-                  <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
-                    {notice.content.trim()}
-                  </p>
-                  <div className="mt-auto space-y-2 border-t border-border/60 pt-3 text-xs text-muted-foreground">
-                    <div className="flex items-center gap-2">
-                      <Calendar
-                        className="size-3.5 shrink-0 opacity-70"
-                        aria-hidden
-                      />
-                      <time
-                        dateTime={notice.createdAt}
-                        className="font-medium text-foreground/80"
-                      >
-                        {dateFormatter.format(new Date(notice.createdAt))}
-                      </time>
-                    </div>
-                    <p className="line-clamp-1">
-                      <span className="font-medium text-foreground/90">
-                        {n.postedBy}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {" "}
-                        {postedBy ?? "—"}
-                      </span>
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

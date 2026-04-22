@@ -15,6 +15,12 @@ import {
   X,
   LogOut,
   ChevronRight,
+  BookOpen,
+  Receipt,
+  Award,
+  TrendingUp,
+  Scale,
+  FileSpreadsheet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -130,6 +136,58 @@ export function Sidebar({ dict, lang, role, userName, userEmail, open, onClose }
           icon: CreditCard,
           label: dict.nav.payments,
           roles: ["super_admin", "society_admin", "member"],
+        },
+      ],
+    },
+    {
+      title: lang === "en" ? "ACCOUNTING" : "लेखा",
+      items: [
+        {
+          key: "accounts",
+          href: `/${lang}/dashboard/accounts`,
+          icon: BookOpen,
+          label: dict.nav.accounts,
+          roles: ["super_admin", "society_admin"],
+        },
+        {
+          key: "vouchers",
+          href: `/${lang}/dashboard/vouchers`,
+          icon: Receipt,
+          label: dict.nav.vouchers,
+          roles: ["super_admin", "society_admin"],
+        },
+        {
+          key: "shares",
+          href: `/${lang}/dashboard/shares`,
+          icon: Award,
+          label: dict.nav.shares,
+          roles: ["super_admin", "society_admin"],
+        },
+      ],
+    },
+    {
+      title: lang === "en" ? "REPORTS" : "अहवाल",
+      items: [
+        {
+          key: "trial-balance",
+          href: `/${lang}/dashboard/reports/trial-balance`,
+          icon: FileSpreadsheet,
+          label: dict.nav.trialBalance,
+          roles: ["super_admin", "society_admin"],
+        },
+        {
+          key: "profit-loss",
+          href: `/${lang}/dashboard/reports/profit-loss`,
+          icon: TrendingUp,
+          label: dict.nav.profitLoss,
+          roles: ["super_admin", "society_admin"],
+        },
+        {
+          key: "balance-sheet",
+          href: `/${lang}/dashboard/reports/balance-sheet`,
+          icon: Scale,
+          label: dict.nav.balanceSheet,
+          roles: ["super_admin", "society_admin"],
         },
       ],
     },

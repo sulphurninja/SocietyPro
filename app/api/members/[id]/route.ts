@@ -1,100 +1,76 @@
 import { connectDB } from "@/lib/db";
 import { User } from "@/lib/models/user";
 import { getSession } from "@/lib/auth";
-import bcrypt from "bcryptjs";
-import mongoose from "mongoose";
+import type { NextRequest } from "next/server";
 
-async function assertCanManageMember(
-  session: NonNullable<Awaited<ReturnType<typeof getSession>>>,
-  memberSocietyId: mongoose.Types.ObjectId | undefined
-) {
-  if (!["super_admin", "society_admin"].includes(session.role)) return false;
-  if (session.role === "super_admin") return true;
-  if (!session.societyId || !memberSocietyId) return false;
-  return memberSocietyId.toString() === session.societyId;
-}
+const EDITABLE_FIELDS = [
+  "name",
+  "phone",
+  "flatNumber",
+  "aadhaar",
+  "panCard",
+  "dateOfBirth",
+  "gender",
+  "caste",
+  "membershipDate",
+  "plotNumber",
+  "shareAmount",
+  "fullAddress",
+  "nominee",
+  "resignation",
+  "isActive",
+];
 
-export async function PATCH(
-  request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function GET(_req: NextRequest, ctx: RouteContext<"/api/members/[id]">) {
   const session = await getSession();
-  if (!session || !["super_admin", "society_admin"].includes(session.role)) {
-    return Response.json({ error: "Unauthorized" }, { status: 403 });
-  }
-
-  const { id } = await context.params;
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    return Response.json({ error: "Invalid id" }, { status: 400 });
-  }
+  if (!session) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   await connectDB();
-  const member = await User.findOne({ _id: id, role: "member" });
-  if (!member) {
-    return Response.json({ error: "Member not found" }, { status: 404 });
-  }
+  const { id } = await ctx.params;
+  const member = await User.findById(id).select("-password").populate("societyId", "name");
+  if (!member) return Response.json({ error: "Not found" }, { status: 404 });
 
-  if (!(await assertCanManageMember(session, member.societyId))) {
+  if (
+    session.role === "society_admin" &&
+    String(member.societyId?._id || member.societyId) !== String(session.societyId)
+  ) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (session.role === "member" && String(member._id) !== String(session.userId)) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const data = (await request.json()) as {
-    name?: string;
-    email?: string;
-    phone?: string;
-    flatNumber?: string;
-    password?: string;
-    isActive?: boolean;
-  };
+  return Response.json({ member });
+}
 
-  if (data.email !== undefined) {
-    const email = data.email.toLowerCase().trim();
-    const taken = await User.findOne({ email, _id: { $ne: id } });
-    if (taken) {
-      return Response.json({ error: "Email already exists" }, { status: 409 });
+export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/members/[id]">) {
+  const session = await getSession();
+  if (!session || !["super_admin", "society_admin"].includes(session.role)) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  await connectDB();
+  const { id } = await ctx.params;
+  const member = await User.findById(id);
+  if (!member) return Response.json({ error: "Not found" }, { status: 404 });
+
+  if (
+    session.role === "society_admin" &&
+    String(member.societyId) !== String(session.societyId)
+  ) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const data = await req.json();
+  for (const k of EDITABLE_FIELDS) {
+    if (data[k] !== undefined) {
+      (member as unknown as Record<string, unknown>)[k] = data[k];
     }
-    member.email = email;
   }
-  if (data.name !== undefined) member.name = data.name.trim();
-  if (data.phone !== undefined) member.phone = data.phone.trim();
-  if (data.flatNumber !== undefined) member.flatNumber = data.flatNumber.trim();
-  if (typeof data.isActive === "boolean") member.isActive = data.isActive;
-  if (data.password && data.password.length > 0) {
-    member.password = await bcrypt.hash(data.password, 12);
-  }
-
   await member.save();
-  const memberObj = member.toObject();
+
+  const obj = member.toObject();
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { password: _, ...memberWithoutPassword } = memberObj;
-
-  return Response.json({ member: memberWithoutPassword });
-}
-
-export async function DELETE(
-  _request: Request,
-  context: { params: Promise<{ id: string }> }
-) {
-  const session = await getSession();
-  if (!session || !["super_admin", "society_admin"].includes(session.role)) {
-    return Response.json({ error: "Unauthorized" }, { status: 403 });
-  }
-
-  const { id } = await context.params;
-  if (!mongoose.Types.ObjectId.isValid(id)) {
-    return Response.json({ error: "Invalid id" }, { status: 400 });
-  }
-
-  await connectDB();
-  const member = await User.findOne({ _id: id, role: "member" });
-  if (!member) {
-    return Response.json({ error: "Member not found" }, { status: 404 });
-  }
-
-  if (!(await assertCanManageMember(session, member.societyId))) {
-    return Response.json({ error: "Forbidden" }, { status: 403 });
-  }
-
-  await User.findByIdAndDelete(id);
-  return new Response(null, { status: 204 });
+  const { password: _p, ...safe } = obj;
+  return Response.json({ member: safe });
 }
